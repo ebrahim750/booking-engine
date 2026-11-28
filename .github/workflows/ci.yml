@@ -1,0 +1,40 @@
+---
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    name: test (py${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+
+      - name: Install
+        run: |
+          uv venv --python ${{ matrix.python }}
+          uv pip install -e ".[dev]"
+
+      - name: Lint
+        run: uv run ruff check src tests
+
+      - name: Test
+        run: uv run python -m pytest -q
+
+      - name: Concurrency test, repeated
+        # The whole guarantee is about races, so run it more than once.
+        run: |
+          for i in 1 2 3; do
+            uv run python -m pytest tests/test_concurrency.py -q || exit 1
+          done
